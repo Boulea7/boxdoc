@@ -1,14 +1,26 @@
+<div align="center">
+
 # boxdoc
 
 **Why is my container slow, and why did it die?**
 
-boxdoc is a terminal tool for Docker and Podman with two jobs:
+![boxdoc: containers ranked by health, a CPU-throttled container explained, and a recorded OOM crash](https://raw.githubusercontent.com/Jesse-11/boxdoc/main/docs/demo.gif)
+
+[![crates.io](https://img.shields.io/crates/v/boxdoc)](https://crates.io/crates/boxdoc)
+[![CI](https://github.com/Jesse-11/boxdoc/actions/workflows/ci.yml/badge.svg)](https://github.com/Jesse-11/boxdoc/actions/workflows/ci.yml)
+[![docs.rs](https://img.shields.io/docsrs/boxdoc-core?label=docs.rs)](https://docs.rs/boxdoc-core)
+[![License: MIT OR Apache-2.0](https://img.shields.io/crates/l/boxdoc)](https://github.com/Jesse-11/boxdoc#license)
+[![Built With Ratatui](https://img.shields.io/badge/Built_With_Ratatui-000?logo=ratatui&logoColor=fff)](https://ratatui.rs/)
+
+</div>
+
+A terminal tool for Docker and Podman with two jobs:
 
 - **Doctor:** it ranks your running containers by health and explains problems in plain English, with the numbers behind each verdict and a suggested fix. It detects CPU throttling (including the "bursty" case where the average looks fine), memory close to its limit, processes OOM-killed inside a container that kept running, memory and I/O pressure, failing healthchecks and missing limits.
 
 - **Black box:** a small recorder (`boxdoc record`) watches for container deaths. For each one it saves the exit reason, the last minute of samples and the final log lines, so you can see what happened while nobody was watching.
 
-![boxdoc: containers ranked by health, a CPU-throttled container explained, and a recorded OOM crash](https://raw.githubusercontent.com/Jesse-11/boxdoc/main/docs/demo.gif)
+
 
 boxdoc is **read-only**: it never starts, stops or changes containers.
 
