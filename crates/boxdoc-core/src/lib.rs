@@ -3,6 +3,8 @@
 //!
 //! - [`sample`]: the data model (one point-in-time measurement of a container).
 //! - [`cgroup`]: reads cgroup v2 files (`memory.events`, PSI, `cpu.stat`).
+//! - [`rules`]: turns a window of samples into plain-English findings.
 
 pub mod cgroup;
+pub mod rules;
 pub mod sample;
