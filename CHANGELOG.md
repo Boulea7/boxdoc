@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.3](https://github.com/Jesse-11/boxdoc/compare/v0.1.2...v0.1.3) - 2026-12-02
+
+### Other
+
+- add readme header emoji ([#34](https://github.com/Jesse-11/boxdoc/pull/34))
+- tidy README header and badges ([#32](https://github.com/Jesse-11/boxdoc/pull/32))
+
 ## [0.1.2](https://github.com/Jesse-11/boxdoc/compare/v0.1.1...v0.1.2) - 2026-12-02
 
 ### Other
