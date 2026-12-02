@@ -6,9 +6,11 @@
 //! - [`rules`]: turns a window of samples into plain-English findings.
 //! - [`exit`]: explains why a container stopped.
 //! - [`store`]: SQLite storage for recorded crashes.
+//! - [`report`]: Markdown post-mortems.
 
 pub mod cgroup;
 pub mod exit;
+pub mod report;
 pub mod rules;
 pub mod sample;
 pub mod store;
