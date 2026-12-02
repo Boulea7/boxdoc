@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.1](https://github.com/Jesse-11/boxdoc/compare/v0.1.0...v0.1.1) - 2026-12-02
+
+### Fixed
+
+- exit quietly when stdout is closed early ([#19](https://github.com/Jesse-11/boxdoc/pull/19))
+- re-check for late OOM evidence before classifying exit 137 ([#17](https://github.com/Jesse-11/boxdoc/pull/17))
+
 ## [0.1.0] - 2026-12-02
 
 First release.
