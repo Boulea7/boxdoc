@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/Jesse-11/boxdoc/compare/v0.1.1...v0.1.2) - 2026-12-02
+
+### Other
+
+- demo gif ([#28](https://github.com/Jesse-11/boxdoc/pull/28))
+
 ## [0.1.1](https://github.com/Jesse-11/boxdoc/compare/v0.1.0...v0.1.1) - 2026-12-02
 
 ### Fixed
