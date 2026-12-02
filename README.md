@@ -1,6 +1,6 @@
 <div align="center">
 
-# boxdoc
+# 📦 boxdoc
 
 **Why is my container slow, and why did it die?**
 
@@ -19,8 +19,6 @@ A terminal tool for Docker and Podman with two jobs:
 - **Doctor:** it ranks your running containers by health and explains problems in plain English, with the numbers behind each verdict and a suggested fix. It detects CPU throttling (including the "bursty" case where the average looks fine), memory close to its limit, processes OOM-killed inside a container that kept running, memory and I/O pressure, failing healthchecks and missing limits.
 
 - **Black box:** a small recorder (`boxdoc record`) watches for container deaths. For each one it saves the exit reason, the last minute of samples and the final log lines, so you can see what happened while nobody was watching.
-
-
 
 boxdoc is **read-only**: it never starts, stops or changes containers.
 
