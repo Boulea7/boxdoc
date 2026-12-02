@@ -40,6 +40,19 @@ cargo insta review
 
 Commit the updated `.snap` files with your change.
 
+## Updating the demo GIF
+
+The GIF at the top of the README is generated from `docs/demo.tape` with [vhs](https://github.com/charmbracelet/vhs), so it can be re-recorded after UI changes instead of captured by hand.
+
+```sh
+sudo apt install vhs ttyd ffmpeg   # see the vhs README for other platforms
+cargo build --release
+scripts/build-test-image.sh
+vhs docs/demo.tape                 # writes docs/demo.gif
+```
+
+The tape starts its own demo containers and a recorder (with crash data in `/tmp/boxdoc-demo`) and removes them at the end. Keep the GIF under ~5 MB, and commit the `.tape` and `.gif` together.
+
 ## Making a demo container misbehave
 
 ```sh

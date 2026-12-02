@@ -8,8 +8,8 @@ boxdoc is a terminal tool for Docker and Podman with two jobs:
 
 - **Black box:** a small recorder (`boxdoc record`) watches for container deaths. For each one it saves the exit reason, the last minute of samples and the final log lines, so you can see what happened while nobody was watching.
 
-<!-- TODO: add a GIF recorded with vhs (see CONTRIBUTING.md) -->
- 
+![boxdoc: containers ranked by health, a CPU-throttled container explained, and a recorded OOM crash](https://raw.githubusercontent.com/Jesse-11/boxdoc/main/docs/demo.gif)
+
 boxdoc is **read-only**: it never starts, stops or changes containers.
 
 ## Install
@@ -37,7 +37,7 @@ boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current 
 ### Keys
 
 | Key | Action |
-|---|---|
+| --- | --- |
 | `↑` `↓` or `j` `k` | Move |
 | `g` / `G` | First / last |
 | `Tab`, `1`, `2` | Doctor / Crashes tab |
@@ -47,7 +47,7 @@ boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current 
 ### `boxdoc check` exit status
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | No warnings (INFO findings allowed) |
 | 1 | At least one warning |
 | 2 | At least one critical finding |
@@ -64,11 +64,10 @@ Crash history only exists if the recorder was running when the container died. U
 
 Data lives in your platform's data directory (`~/.local/share/boxdoc` on Linux). Run `boxdoc paths` to see where.
 
-
 ## What it can see
 
 | Where boxdoc runs | Mode | What you get |
-|---|---|---|
+| --- | --- | --- |
 | Linux host, cgroup v2, local engine | `cgroup v2` | Everything: throttling, memory, OOM-kill counts, pressure (PSI) |
 | cgroup v1 host, remote `DOCKER_HOST`, Docker Desktop (macOS/Windows) | `API only` | Throttling, memory, limits, exit reasons; no OOM-kill counts or PSI |
 
@@ -95,7 +94,7 @@ The current mode is shown in the header.
 ## Contributing
 
 Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); issues labelled `good first issue` are a good place to begin. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together.
- 
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
