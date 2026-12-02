@@ -103,11 +103,24 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(cli) {
         Ok(code) => code,
+        // `boxdoc check | head` closes our stdout early; that is not an error here.
+        Err(error) if is_broken_pipe(&error) => ExitCode::SUCCESS, // e.g. `boxdoc report 12 | head`
         Err(error) => {
             eprintln!("error: {error:#}");
             ExitCode::from(3)
         }
     }
+}
+
+/// True if the error (anywhere in its chain) is a write to a closed pipe.
+fn is_broken_pipe(error: &color_eyre::eyre::Report) -> bool {
+    error.chain().any(|cause| {
+        cause.downcast_ref::<std::io::Error>().is_some_and(|io| io.kind() == std::io::ErrorKind::BrokenPipe)
+            || cause
+                .downcast_ref::<serde_json::Error>()
+                .and_then(|json| json.io_error_kind())
+                .is_some_and(|kind| kind == std::io::ErrorKind::BrokenPipe)
+    })
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
