@@ -2,22 +2,34 @@
 
 **Why is my container slow, and why did it die?**
 
-boxdoc is a terminal tool for Docker and Podman. It ranks your running containers by health and explains problems in plain English, with the numbers behind each verdict and a suggested fix: CPU throttling (including the "bursty" case where the average looks fine), memory close to its limit, processes OOM-killed inside a container that kept running, memory and I/O pressure, failing healthchecks and missing limits.
+boxdoc is a terminal tool for Docker and Podman with two jobs:
 
-> 🚧 Early development: the crash recorder is coming next.
+- **Doctor:** it ranks your running containers by health and explains problems in plain English, with the numbers behind each verdict and a suggested fix. It detects CPU throttling (including the "bursty" case where the average looks fine), memory close to its limit, processes OOM-killed inside a container that kept running, memory and I/O pressure, failing healthchecks and missing limits.
+
+- **Black box:** a small recorder (`boxdoc record`) watches for container deaths. For each one it saves the exit reason, the last minute of samples and the final log lines, so you can see what happened while nobody was watching.
+
+<!-- TODO: add a GIF recorded with vhs (see CONTRIBUTING.md) -->
+ 
+boxdoc is **read-only**: it never starts, stops or changes containers.
 
 ## Install
 
 ```sh
 cargo install --git https://github.com/Jesse-11/boxdoc --locked
+cargo install boxdoc --locked
 ```
+
+Prebuilt binaries for Linux, macOS and Windows are on the [releases page](https://github.com/Jesse-11/boxdoc/releases), along with a shell installer.
 
 ## Use
 
 ```sh
 boxdoc                 # open the TUI
-boxdoc check           # diagnose all running containers once
+boxdoc check           # diagnose once and exit
 boxdoc check --json    # the same, for scripts
+boxdoc record          # run the crash recorder
+boxdoc crashes         # list recorded crashes
+boxdoc report 12       # Markdown post-mortem of crash #12, ready to paste into an issue
 ```
 
 boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current docker context, then the default socket. Add `--podman` to auto-detect a rootful or rootless Podman socket.
@@ -32,10 +44,6 @@ boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current 
 | `?` | Help |
 | `q`, `Esc`, `Ctrl-C` | Quit |
 
-`NO_COLOR` is respected. Severity is always shown as text (CRIT/WARN/INFO/OK) as well as colour.
-
-
-
 ### `boxdoc check` exit status
 
 | Code | Meaning |
@@ -47,12 +55,46 @@ boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current 
 
 The JSON output has a `schema_version`. Rule ids (`cpu-throttle`, `memory-near-limit`, `oom-kill-inside`, `restart-loop`, `memory-pressure`, `io-pressure`, `no-memory-limit`, `healthcheck-failing`) are stable.
 
+## Running the recorder as a service
+
+Crash history only exists if the recorder was running when the container died. Unit files are in [`contrib/systemd`](contrib/systemd):
+
+- **`boxdoc-record.service`** is system-wide, for Docker. It runs as a throwaway user in the `docker` group, with systemd hardening and a 64 MB memory cap.
+- **`boxdoc-record-user.service`** is per user, for rootless Podman or rootless Docker.
+
+Data lives in your platform's data directory (`~/.local/share/boxdoc` on Linux). Run `boxdoc paths` to see where.
+
+
 ## What it can see
 
 | Where boxdoc runs | Mode | What you get |
 |---|---|---|
 | Linux host, cgroup v2, local engine | `cgroup v2` | Everything: throttling, memory, OOM-kill counts, pressure (PSI) |
-| cgroup v1 host, remote `DOCKER_HOST`, Docker Desktop (macOS/Windows) | `API only` | Throttling, memory, limits; no OOM-kill counts or PSI |
+| cgroup v1 host, remote `DOCKER_HOST`, Docker Desktop (macOS/Windows) | `API only` | Throttling, memory, limits, exit reasons; no OOM-kill counts or PSI |
+
+The current mode is shown in the header.
+
+## Privacy and security
+
+- boxdoc makes no network calls except to your container engine, and has no telemetry.
+
+- Access to the Docker socket is root-equivalent. Because boxdoc only reads, you can point `DOCKER_HOST` at a read-only socket proxy instead.
+
+- Captured log lines can contain secrets, so the crash database is created readable only by you (mode 0600). Use `boxdoc record --no-logs` to skip log capture entirely.
+
+- `NO_COLOR` is respected. Severity is always shown as text (CRIT/WARN/INFO/OK) as well as colour.
+
+## Known limitations
+
+- **`--rm` containers:** their logs disappear moments after they exit and can be gone before the recorder reads them. The exit reason and samples are still saved.
+
+- **When boxdoc runs inside a container:** it needs `--pid=host` and `/sys/fs/cgroup` mounted read-only to reach cgroup v2 mode. Otherwise it falls back to API-only mode.
+
+- **Timestamps** are shown in UTC.
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); issues labelled `good first issue` are a good place to begin. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together.
  
 ## License
 

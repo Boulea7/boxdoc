@@ -1,0 +1,42 @@
+# System-wide crash recorder for Docker (or rootful Podman with --podman).
+# Install:
+#   sudo cp boxdoc-record.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now boxdoc-record
+# Then read history as root, or with: sudo BOXDOC_DATA_DIR=/var/lib/boxdoc boxdoc
+[Unit]
+Description=boxdoc crash recorder (container black box)
+Documentation=https://github.com/YOUR-USERNAME/boxdoc
+After=docker.service
+Wants=docker.service
+
+[Service]
+ExecStart=/usr/local/bin/boxdoc record
+Environment=BOXDOC_DATA_DIR=/var/lib/boxdoc
+StateDirectory=boxdoc
+StateDirectoryMode=0700
+# Runs as a throwaway user that may only use the Docker socket.
+DynamicUser=yes
+SupplementaryGroups=docker
+Restart=on-failure
+RestartSec=5
+
+# Hardening. boxdoc only reads the socket, /sys/fs/cgroup and /proc/<pid>/cgroup.
+# Do not set ProtectProc=invisible: it hides the container PIDs boxdoc must read.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+# Keep the recorder small, as promised in the README.
+MemoryMax=64M
+CPUQuota=10%
+
+[Install]
+WantedBy=multi-user.target

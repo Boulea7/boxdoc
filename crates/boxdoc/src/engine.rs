@@ -3,7 +3,7 @@
 
 use bollard::Docker;
 use bollard::models::{ContainerInspectResponse, ContainerStatsResponse, HostConfig};
-use bollard::query_parameters::{InspectContainerOptions, ListContainersOptions, StatsOptions};
+use bollard::query_parameters::{InspectContainerOptions, ListContainersOptions, LogsOptions, StatsOptions};
 use boxdoc_core::cgroup::CgroupFs;
 use boxdoc_core::sample::{CpuCounters, Limits, Mode, Sample};
 use color_eyre::eyre::{Result, WrapErr, eyre};
@@ -113,6 +113,15 @@ impl Engine {
             sample.pressure = reading.pressure;
         }
         Ok(sample)
+    }
+
+    /// The last `lines` lines of stdout and stderr. Returns an empty list if.
+    /// the container (and its logs) are already gone, e.g. after `--rm`.
+    pub async fn log_tail(&self, id: &str, lines: usize) -> Vec<String> {
+        let opts = LogsOptions { stdout: true, stderr: true, tail: lines.to_string(), ..Default::default() };
+        let chunks: Vec<_> = self.docker.logs(id, Some(opts)).collect().await;
+        let text: String = chunks.into_iter().filter_map(Result::ok).map(|c| c.to_string()).collect();
+        text.lines().map(str::to_owned).collect()
     }
 }
 

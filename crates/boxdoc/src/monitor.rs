@@ -46,6 +46,11 @@ impl Monitor {
         self.engine.mode()
     }
 
+    /// The window for a container, if we've sampled it.
+    pub fn window(&self, id: &str) -> Option<&Window> {
+        self.windows.get(id)
+    }
+
     /// Sample every container once and return reports, worst first.
     /// Stopped containers are included when `all` is set (they have no samples).
     pub async fn tick(&mut self, all: bool) -> Result<Vec<Report>> {

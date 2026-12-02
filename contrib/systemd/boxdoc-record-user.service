@@ -1,0 +1,19 @@
+# Per-user crash recorder, e.g. for rootless Podman or rootless Docker.
+# Install:
+#   mkdir -p ~/.config/systemd/user && cp boxdoc-record-user.service ~/.config/systemd/user/boxdoc-record.service
+#   systemctl --user daemon-reload && systemctl --user enable --now boxdoc-record
+#   loginctl enable-linger "$USER"   # keep recording after you log out
+[Unit]
+Description=boxdoc crash recorder (container black box)
+Documentation=https://github.com/YOUR-USERNAME/boxdoc
+
+[Service]
+# Remove --podman for rootless Docker.
+ExecStart=%h/.cargo/bin/boxdoc record --podman
+Restart=on-failure
+RestartSec=5
+MemoryMax=64M
+CPUQuota=10%
+
+[Install]
+WantedBy=default.target
