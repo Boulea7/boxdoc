@@ -1,0 +1,23 @@
+# cargo-deny: checks licences, security advisories, and where dependencies come from.
+# Run locally with: cargo deny check
+
+[advisories]
+ignore = []
+
+[licenses]
+# Licences we accept in our dependency tree. Add one only after reading it.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+    "Zlib",    # foldhash (via ratatui)
+    "MPL-2.0", # option-ext (via directories); file-level copyleft, fine for us to depend on
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

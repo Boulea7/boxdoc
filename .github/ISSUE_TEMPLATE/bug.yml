@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `boxdoc check`
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: boxdoc version
+      description: Output of `boxdoc --version`
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. Ubuntu 24.04, macOS 26, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal emulator
+      placeholder: e.g. Windows Terminal, iTerm2, kitty, WezTerm
+  - type: input
+    id: engine
+    attributes:
+      label: Container engine and mode
+      description: e.g. Docker 29.1 rootful; Podman 5.6 rootless. The mode (cgroup v2 / API only) is in the TUI header.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of `boxdoc check --json` (optional)
+      description: Remove container names or images you don't want to share.
+      render: json

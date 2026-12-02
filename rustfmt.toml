@@ -1,0 +1,3 @@
+# Wider than the default 100 so tables of rules and fixtures stay readable.
+max_width = 110
+use_small_heuristics = "Max"

@@ -1,0 +1,16 @@
+[package]
+name = "boxdoc-core"
+description = "Diagnosis rules, cgroup v2 parsing and crash storage for boxdoc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["docker", "container", "cgroup", "oom", "diagnostics"]
+categories = ["development-tools::debugging"]
+
+[dependencies]
+
+[lints]
+workspace = true

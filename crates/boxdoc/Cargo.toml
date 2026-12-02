@@ -1,0 +1,17 @@
+[package]
+name = "boxdoc"
+description = "Why is my container slow, and why did it die? A container doctor and crash black box for your terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+keywords = ["docker", "podman", "tui", "oom", "monitoring"]
+categories = ["command-line-utilities", "development-tools::debugging"]
+
+[dependencies]
+
+[lints]
+workspace = true
