@@ -3,10 +3,12 @@
 mod check;
 mod engine;
 mod monitor;
+mod tui;
 
 use boxdoc_core::store::Store;
 use clap::{Parser, Subcommand};
 use color_eyre::eyre::{Result, eyre};
+use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -16,10 +18,10 @@ use std::time::Duration;
     version,
     about = "Why is my container slow, and why did it die?",
     long_about = "A container doctor for Docker and Podman.\n\n\
-                  Run with no command to diagnose all running containers. Connects like the \
+                  Run with no command to open the TUI. Connects like the \
                   docker CLI (DOCKER_HOST, then the current docker context). boxdoc is read-only: \
                   it never starts, stops or changes containers.",
-    after_help = "Examples:\n  boxdoc check               diagnose all containers\n  \
+    after_help = "Examples:\n  boxdoc                     open the TUI\n  \
                   boxdoc check --json        the same, for scripts and CI"
 )]
 struct Cli {
@@ -83,8 +85,17 @@ fn run(cli: Cli) -> Result<ExitCode> {
     let interval = Duration::from_secs_f64(cli.interval);
     let toktio_runtime = tokio::runtime::Runtime::new()?;
 
-    // No command yet means `check`; the TUI takes over this slot later.
-    let command = cli.command.unwrap_or(Command::Check { json: false, all: false, samples: 2 });
+    // With no command: the TUI if we're in a terminal, else behave like `check`
+    // so `boxdoc | less` or a cron job still gets useful output.
+    let command = match cli.command {
+        Some(command) => command,
+        None if std::io::stdout().is_terminal() => {
+            let monitor = toktio_runtime.block_on(connect(cli.podman, &db_path))?;
+            tui::run(&toktio_runtime, monitor, db_path, interval)?;
+            return Ok(ExitCode::SUCCESS);
+        }
+        None => Command::Check { json: false, all: false, samples: 2 },
+    };
 
     match command {
         Command::Check { json, all, samples } => {

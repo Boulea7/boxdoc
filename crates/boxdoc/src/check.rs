@@ -126,6 +126,7 @@ mod tests {
                 detail: "Using 500.0 MiB of 512.0 MiB (98%).".into(),
                 fix: "Raise --memory.".into(),
             }],
+            mem_history: vec![],
         };
         let mut buf = Vec::new();
         write_text(&mut buf, &[report], Mode::Cgroup).unwrap();

@@ -4,11 +4,7 @@
 
 boxdoc is a terminal tool for Docker and Podman. It ranks your running containers by health and explains problems in plain English, with the numbers behind each verdict and a suggested fix: CPU throttling (including the "bursty" case where the average looks fine), memory close to its limit, processes OOM-killed inside a container that kept running, memory and I/O pressure, failing healthchecks and missing limits.
 
-> 🚧 Early development. Follow along in the [pull requests](../../pulls?q=is%3Apr).
-
-boxdoc is **read-only**: it never starts, stops or changes containers.
-
-> 🚧 Early development: the interactive TUI and the crash recorder are coming next.
+> 🚧 Early development: the crash recorder is coming next.
 
 ## Install
 
@@ -19,11 +15,26 @@ cargo install --git https://github.com/Jesse-11/boxdoc --locked
 ## Use
 
 ```sh
+boxdoc                 # open the TUI
 boxdoc check           # diagnose all running containers once
 boxdoc check --json    # the same, for scripts
 ```
 
 boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current docker context, then the default socket. Add `--podman` to auto-detect a rootful or rootless Podman socket.
+
+### Keys
+
+| Key | Action |
+|---|---|
+| `↑` `↓` or `j` `k` | Move |
+| `g` / `G` | First / last |
+| `Tab`, `1`, `2` | Doctor / Crashes tab |
+| `?` | Help |
+| `q`, `Esc`, `Ctrl-C` | Quit |
+
+`NO_COLOR` is respected. Severity is always shown as text (CRIT/WARN/INFO/OK) as well as colour.
+
+
 
 ### `boxdoc check` exit status
 

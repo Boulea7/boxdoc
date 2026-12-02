@@ -24,6 +24,9 @@ pub struct Report {
     pub mem_bytes: Option<u64>,
     pub worst: Severity,
     pub findings: Vec<Finding>,
+    /// Memory over the window, oldest first (for sparklines).
+    #[serde(skip)]
+    pub mem_history: Vec<u64>,
 }
 
 pub struct Monitor {
@@ -103,6 +106,7 @@ impl Monitor {
             cpu_pct: cpu_pct(&samples),
             mem_bytes: window.last().and_then(|sample| sample.mem_bytes),
             worst: rules::worst(&findings),
+            mem_history: samples.iter().filter_map(|sample| sample.mem_bytes).collect(),
             findings,
             facts,
         }
