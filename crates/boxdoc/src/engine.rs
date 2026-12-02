@@ -26,6 +26,8 @@ pub struct Facts {
     pub running: bool,
     #[serde(skip)]
     pub pid: Option<i64>,
+    #[serde(skip)]
+    pub auto_remove: bool,
     pub limits: Limits,
     pub exit_code: Option<i64>,
     pub oom_killed: bool,
@@ -156,6 +158,7 @@ pub fn facts_from_inspect(response: &ContainerInspectResponse) -> Facts {
         status: state.and_then(|state| state.status).map(|status| status.to_string()).unwrap_or_default(),
         running: state.and_then(|state| state.running).unwrap_or(false),
         pid: state.and_then(|state| state.pid),
+        auto_remove: response.host_config.as_ref().and_then(|config| config.auto_remove).unwrap_or(false),
         limits: response.host_config.as_ref().map(limits_from_host_config).unwrap_or_default(),
         exit_code: state.and_then(|state| state.exit_code),
         oom_killed: state.and_then(|state| state.oom_killed).unwrap_or(false),

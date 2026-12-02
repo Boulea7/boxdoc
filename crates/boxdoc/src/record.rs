@@ -6,7 +6,8 @@
 //! remember the recent `oom`/`kill` events per container so the `die` handler
 //! can tell these cases apart (see `boxdoc_core::exit`).
 
-use crate::engine::now_unix_ms;
+use crate::engine::{Engine, Facts, now_unix_ms};
+use crate::log_capture::LogCapture;
 use crate::monitor::Monitor;
 use bollard::models::EventMessage;
 use bollard::query_parameters::EventsOptions;
@@ -50,11 +51,13 @@ pub async fn run(mut monitor: Monitor, store: Store, opts: Options) -> Result<()
     ));
     // A clone of the client, so the event stream doesn't borrow `monitor`.
     let docker = monitor.engine.docker.clone();
+    let follow_logs = opts.capture_logs && opts.log_lines > 0;
     let mut last_event_s = now_unix_ms() / 1000;
-    let mut events = docker.events(Some(events_options(last_event_s))).boxed();
+    let mut events = docker.events(Some(events_options(last_event_s, follow_logs))).boxed();
     let mut ticker = tokio::time::interval(opts.interval);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut recent: HashMap<String, Recent> = HashMap::new();
+    let mut captures = HashMap::new();
     let shutdown = shutdown_signal();
     tokio::pin!(shutdown);
 
@@ -65,14 +68,20 @@ pub async fn run(mut monitor: Monitor, store: Store, opts: Options) -> Result<()
                 return Ok(());
             }
             _ = ticker.tick() => {
-                if let Err(error) = monitor.tick(false).await {
-                    log(&format!("sampling failed: {error}"));
+                match monitor.tick(false).await {
+                    Ok(reports) if follow_logs => {
+                        for report in reports {
+                            follow(&monitor.engine, &report.facts, opts.log_lines, &mut captures);
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) => log(&format!("sampling failed: {error}")),
                 }
             }
             event = events.next() => match event {
                 Some(Ok(event)) => {
                     last_event_s = event.time.map_or(last_event_s, |t| t as u64);
-                    if let Err(error) = handle(&monitor, &store, &opts, &mut recent, event).await {
+                    if let Err(error) = handle(&monitor, &store, &opts, &mut recent, &mut captures, event).await {
                         log(&format!("failed to record event: {error}"));
                     }
                 }
@@ -81,19 +90,30 @@ pub async fn run(mut monitor: Monitor, store: Store, opts: Options) -> Result<()
                 Some(Err(_)) | None => {
                     log("event stream ended; reconnecting in 2 s");
                     tokio::time::sleep(Duration::from_secs(2)).await;
-                    events = docker.events(Some(events_options(last_event_s))).boxed();
+                    events = docker.events(Some(events_options(last_event_s, follow_logs))).boxed();
                 }
             }
         }
     }
 }
 
-fn events_options(since_s: u64) -> EventsOptions {
-    let filters = HashMap::from([
-        ("type".to_string(), vec!["container".to_string()]),
-        ("event".to_string(), vec!["die".into(), "oom".into(), "kill".into()]),
-    ]);
+fn events_options(since_s: u64, follow_logs: bool) -> EventsOptions {
+    let mut actions = vec!["die".into(), "oom".into(), "kill".into()];
+    if follow_logs {
+        actions.extend(["start".into(), "destroy".into()]);
+    }
+    let filters =
+        HashMap::from([("type".to_string(), vec!["container".to_string()]), ("event".to_string(), actions)]);
     EventsOptions { since: Some(since_s.to_string()), until: None, filters: Some(filters) }
+}
+
+fn follow(engine: &Engine, facts: &Facts, lines: usize, captures: &mut HashMap<String, LogCapture>) {
+    if facts.auto_remove && facts.running {
+        captures
+            .entry(facts.id.clone())
+            .and_modify(|capture| capture.restart_if_finished(&engine.docker, &facts.id, lines))
+            .or_insert_with(|| LogCapture::start(&engine.docker, &facts.id, lines));
+    }
 }
 
 async fn handle(
@@ -101,6 +121,7 @@ async fn handle(
     store: &Store,
     opts: &Options,
     recent: &mut HashMap<String, Recent>,
+    captures: &mut HashMap<String, LogCapture>,
     event: EventMessage,
 ) -> Result<()> {
     let Some(actor) = event.actor else { return Ok(()) };
@@ -109,6 +130,16 @@ async fn handle(
     let at_ms = event.time_nano.map(|nano| (nano / 1_000_000) as u64).unwrap_or_else(now_unix_ms);
 
     match event.action.as_deref() {
+        Some("start") if opts.capture_logs && opts.log_lines > 0 => {
+            if !captures.contains_key(&id)
+                && let Ok(facts) = monitor.engine.inspect(&id).await
+            {
+                follow(&monitor.engine, &facts, opts.log_lines, captures);
+            }
+        }
+        Some("destroy") => {
+            captures.remove(&id);
+        }
         Some("oom") => recent.entry(id).or_default().oom_at_ms = Some(at_ms),
         Some("kill") => {
             let signal = attrs.get("signal").and_then(|signal| signal.parse().ok()).unwrap_or(0);
@@ -116,6 +147,7 @@ async fn handle(
         }
         Some("die") => {
             let seen = recent.remove(&id).unwrap_or_default();
+            let capture = captures.remove(&id);
             // Fetch logs and inspect at the same time, straight away: with
             // `--rm` the container and its logs disappear moments after `die`.
             let (inspect, logs) = tokio::join!(monitor.engine.inspect(&id), async {
@@ -161,6 +193,10 @@ async fn handle(
                 log(&format!("{name}: {} (not recorded)", reason.summary()));
                 return Ok(());
             }
+            let logs = match capture {
+                Some(capture) if logs.is_empty() => capture.finish().await,
+                _ => logs,
+            };
 
             let empty = Window::new(2);
             let window = monitor.window(&id).unwrap_or(&empty);
