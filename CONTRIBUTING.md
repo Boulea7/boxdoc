@@ -63,7 +63,6 @@ We use [Conventional Commits](https://www.conventionalcommits.org), because rele
 - Issues labelled `good first issue` are scoped to easy contributions.
 - New diagnosis rules are a great first contribution; see "Adding a diagnosis rule" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-
 ## Code of conduct
 
 This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). Be kind.

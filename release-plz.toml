@@ -1,0 +1,21 @@
+# release-plz: opens a release PR (version bump + changelog) on every push to main,
+# and publishes to crates.io when that PR is merged.
+# Field reference: https://release-plz.dev/docs/config
+
+[workspace]
+# Publish only when a release PR is merged, never on an ordinary push.
+release_always = false
+# dist creates the GitHub Release (with prebuilt binaries) from the tag,
+# so release-plz only creates the tag.
+git_release_enable = false
+changelog_update = false
+
+[[package]]
+name = "boxdoc-core"
+git_tag_enable = false # one tag per release, made by the binary crate below
+
+[[package]]
+name = "boxdoc"
+git_tag_name = "v{{ version }}"
+changelog_update = true
+changelog_path = "CHANGELOG.md" # relative to the root Cargo.toml
