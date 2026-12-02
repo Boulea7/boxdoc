@@ -10,7 +10,7 @@ use crate::engine::now_unix_ms;
 use crate::monitor::Monitor;
 use bollard::models::EventMessage;
 use bollard::query_parameters::EventsOptions;
-use boxdoc_core::exit::{ExitFacts, classify};
+use boxdoc_core::exit::{ExitFacts, ExitReason, classify};
 use boxdoc_core::report::utc;
 use boxdoc_core::rules::{self, Context};
 use boxdoc_core::sample::Window;
@@ -37,6 +37,8 @@ struct Recent {
     kill: Option<(i64, u64)>,
 }
 
+/// How many 500 ms re-checks to make before calling an exit-137 death unexplained.
+const OOM_GRACE_POLLS: u32 = 6; // 3 s
 const OOM_MATCH_MS: u64 = 10_000;
 const KILL_MATCH_MS: u64 = 30_000;
 
@@ -123,13 +125,13 @@ async fn handle(
                     Vec::new()
                 }
             });
-            let inspect = inspect.ok();
+            let mut inspect = inspect.ok();
             let exit_code = attrs
                 .get("exitCode")
                 .and_then(|c| c.parse().ok())
                 .or_else(|| inspect.as_ref().and_then(|f| f.exit_code))
                 .unwrap_or(-1);
-            let facts = ExitFacts {
+            let mut facts = ExitFacts {
                 exit_code,
                 oom_killed: inspect.as_ref().is_some_and(|f| f.oom_killed),
                 saw_oom_event: seen.oom_at_ms.is_some_and(|t| at_ms.saturating_sub(t) <= OOM_MATCH_MS),
@@ -138,6 +140,21 @@ async fn handle(
                     .filter(|(_, t)| at_ms.saturating_sub(*t) <= KILL_MATCH_MS)
                     .map(|(sig, _)| sig),
             };
+            // On cgroup v2 the OOM notification can reach Docker just *after* the exit,
+            // so an OOM kill first looks like an unexplained SIGKILL. Wait briefly and
+            // re-inspect before settling on that verdict.
+            if classify(facts) == ExitReason::UnexplainedSigkill {
+                for _ in 0..OOM_GRACE_POLLS {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    if let Ok(again) = monitor.engine.inspect(&id).await
+                        && again.oom_killed
+                    {
+                        facts.oom_killed = true;
+                        inspect = Some(again);
+                        break;
+                    }
+                }
+            }
             let reason = classify(facts);
             let name = attrs.get("name").cloned().unwrap_or_else(|| id.chars().take(12).collect());
             if !reason.is_crash() && !opts.all_exits {
