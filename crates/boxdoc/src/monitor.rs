@@ -38,8 +38,8 @@ pub struct Monitor {
 }
 
 impl Monitor {
-    pub fn new(engine: Engine, store: Option<Store>) -> Self {
-        Self { engine, windows: HashMap::new(), thresholds: Thresholds::default(), store }
+    pub fn new(engine: Engine, store: Option<Store>, thresholds: Thresholds) -> Self {
+        Self { engine, windows: HashMap::new(), thresholds, store }
     }
 
     pub fn mode(&self) -> Mode {

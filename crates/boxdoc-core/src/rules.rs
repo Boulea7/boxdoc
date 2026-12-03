@@ -44,6 +44,7 @@ pub struct Finding {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Thresholds {
     /// Share of CPU periods throttled (0..1) that triggers a warning.
     pub throttle_warn: f64,

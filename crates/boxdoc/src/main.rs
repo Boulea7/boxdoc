@@ -1,6 +1,7 @@
 //! boxdoc: why is my container slow, and why did it die?
 
 mod check;
+mod config;
 mod engine;
 mod log_capture;
 mod monitor;
@@ -8,11 +9,12 @@ mod record;
 mod tui;
 
 use boxdoc_core::report::{markdown, utc};
+use boxdoc_core::rules::Thresholds;
 use boxdoc_core::store::Store;
 use clap::{Parser, Subcommand};
 use color_eyre::eyre::{Result, WrapErr, eyre};
 use std::io::IsTerminal;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -43,6 +45,10 @@ struct Cli {
     /// Directory for crash history [default: your platform's data directory].
     #[arg(long, global = true, env = "BOXDOC_DATA_DIR")]
     data_dir: Option<PathBuf>,
+
+    /// Diagnosis configuration file [default: config.toml in your platform's config directory].
+    #[arg(long, global = true, env = "BOXDOC_CONFIG", value_name = "PATH")]
+    config: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -88,7 +94,7 @@ enum Command {
         /// Crash number, from `boxdoc crashes`.
         id: i64,
     },
-    /// Print where boxdoc stores its data.
+    /// Print where boxdoc reads configuration and stores its data.
     Paths,
 }
 
@@ -128,13 +134,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
     let db_path = database_path(cli.data_dir.as_deref())?;
     let interval = Duration::from_secs_f64(cli.interval);
     let tokio_runtime = tokio::runtime::Runtime::new()?;
+    let load_thresholds = || config::load(cli.config.as_deref());
 
     // With no command: the TUI if we're in a terminal, else behave like `check`
     // so `boxdoc | less` or a cron job still gets useful output.
     let command = match cli.command {
         Some(command) => command,
         None if std::io::stdout().is_terminal() => {
-            let monitor = tokio_runtime.block_on(connect(cli.podman, &db_path, true))?;
+            let monitor = tokio_runtime.block_on(connect(cli.podman, &db_path, true, load_thresholds()?))?;
             tui::run(&tokio_runtime, monitor, db_path, interval)?;
             return Ok(ExitCode::SUCCESS);
         }
@@ -143,13 +150,15 @@ fn run(cli: Cli) -> Result<ExitCode> {
 
     match command {
         Command::Check { json, all, samples } => {
-            let mut monitor = tokio_runtime.block_on(connect(cli.podman, &db_path, true))?;
+            let mut monitor =
+                tokio_runtime.block_on(connect(cli.podman, &db_path, true, load_thresholds()?))?;
             let code = tokio_runtime.block_on(check::run(&mut monitor, json, all, samples, interval))?;
             Ok(ExitCode::from(code as u8))
         }
         Command::Record { no_logs, log_lines, keep, all_exits } => {
+            let thresholds = load_thresholds()?;
             let store = Store::open(&db_path).wrap_err_with(|| format!("opening {}", db_path.display()))?;
-            let monitor = tokio_runtime.block_on(connect(cli.podman, &db_path, false))?;
+            let monitor = tokio_runtime.block_on(connect(cli.podman, &db_path, false, thresholds))?;
             let opts = record::Options { interval, log_lines, capture_logs: !no_logs, keep, all_exits };
             tokio_runtime.block_on(record::run(monitor, store, opts))?;
             Ok(ExitCode::SUCCESS)
@@ -183,26 +192,34 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Command::Paths => {
             println!("crash database: {}", db_path.display());
+            if let Some(path) = config::path(cli.config.as_deref()) {
+                println!("config file: {}", path.display());
+            }
             Ok(ExitCode::SUCCESS)
         }
     }
 }
 
-async fn connect(podman: bool, db_path: &std::path::Path, with_history: bool) -> Result<monitor::Monitor> {
+async fn connect(
+    podman: bool,
+    db_path: &Path,
+    with_history: bool,
+    thresholds: Thresholds,
+) -> Result<monitor::Monitor> {
     let engine = engine::Engine::connect(podman).await?;
     // Restart-loop detection reads the recorder's database, if there is one.
     let store = (with_history && db_path.exists()).then(|| Store::open(db_path).ok()).flatten();
-    Ok(monitor::Monitor::new(engine, store))
+    Ok(monitor::Monitor::new(engine, store, thresholds))
 }
 
-fn open_existing(path: &std::path::Path) -> Result<Store> {
+fn open_existing(path: &Path) -> Result<Store> {
     if !path.exists() {
         return Err(eyre!("no crash history at {}; start the recorder with `boxdoc record`", path.display()));
     }
     Ok(Store::open(path)?)
 }
 
-fn database_path(data_dir: Option<&std::path::Path>) -> Result<PathBuf> {
+fn database_path(data_dir: Option<&Path>) -> Result<PathBuf> {
     let dir = match data_dir {
         Some(data_dir) => data_dir.to_path_buf(),
         None => directories::ProjectDirs::from("", "", "boxdoc")
