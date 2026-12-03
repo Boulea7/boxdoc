@@ -65,7 +65,7 @@ fn header_line(app: &App) -> Line<'static> {
     // Most important first, host last: on a narrow terminal the host gets cut, not the counts.
     Line::from(format!(
         " boxdoc {} │ {} CRIT {} WARN of {} │ {} │ {}",
-        env!("CARGO_PKG_VERSION"),
+        app.version,
         count(Severity::Crit),
         count(Severity::Warn),
         app.reports.len(),
@@ -360,5 +360,12 @@ mod tests {
         let mut app = sample_app();
         app.apply(Action::ToggleHelp);
         insta::assert_snapshot!(draw(&mut app, 80, 24).backend());
+    }
+
+    #[test]
+    fn header_shows_the_crate_version() {
+        let mut app = App::new("unix:///var/run/docker.sock".into(), Mode::Cgroup, Theme { color: false });
+        let screen = draw(&mut app, 110, 24).backend().to_string();
+        assert!(screen.contains(&format!("boxdoc {}", env!("CARGO_PKG_VERSION"))), "{screen}");
     }
 }
