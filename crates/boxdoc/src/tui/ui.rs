@@ -1,5 +1,5 @@
-//! Drawing. Pure function of `App`: reads state, never changes it (other than
-//! the scroll offsets ratatui keeps inside `TableState`).
+//! Drawing. Reads application state and the display time zone. Ratatui may
+//! update the scroll offsets in `TableState`.
 
 use super::app::{App, Tab, Theme};
 use crate::monitor::Report;
@@ -14,7 +14,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Cell, Clear, Paragraph, Row, Sparkline, Table, Tabs, Wrap};
 
-pub fn render(frame: &mut Frame, app: &mut App, time_zone: &TimeZone) {
+pub fn render(frame: &mut Frame, app: &mut App, time_zone: Option<&TimeZone>) {
     let [header, tabs, body, footer] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
@@ -136,7 +136,7 @@ fn render_doctor(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(memory_sparkline(&report.mem_history, " memory, last minute "), spark_area);
 }
 
-fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect, time_zone: &TimeZone) {
+fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect, time_zone: Option<&TimeZone>) {
     if !app.recorder_seen {
         let text = vec![
             Line::from("No crash history yet."),
@@ -148,6 +148,11 @@ fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect, time_zone: &Time
         frame.render_widget(Paragraph::new(text).block(Block::bordered().title(" Crashes ")), area);
         return;
     }
+    let fallback = TimeZone::UTC;
+    let (time_zone, when_label) = match time_zone {
+        Some(zone) => (zone, "WHEN (LOCAL)"),
+        None => (&fallback, "WHEN (UTC)"),
+    };
     let [list, detail] =
         Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(area);
     let rows = app.crashes.iter().map(|crash| {
@@ -158,9 +163,7 @@ fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect, time_zone: &Time
         ])
     });
     let table = Table::new(rows, [Constraint::Length(19), Constraint::Fill(1), Constraint::Length(4)])
-        .header(
-            Row::new(["WHEN (LOCAL)", "CONTAINER", "EXIT"]).style(Style::new().add_modifier(Modifier::BOLD)),
-        )
+        .header(Row::new([when_label, "CONTAINER", "EXIT"]).style(Style::new().add_modifier(Modifier::BOLD)))
         .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED))
         .block(Block::bordered().title(format!(" Crashes ({}) ", app.crashes.len())));
     frame.render_stateful_widget(table, list, &mut app.crash_state);
@@ -298,7 +301,7 @@ mod tests {
     fn draw(app: &mut App, width: u16, height: u16) -> Terminal<TestBackend> {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         let time_zone = jiff::tz::offset(10).to_time_zone();
-        terminal.draw(|frame| render(frame, app, &time_zone)).unwrap();
+        terminal.draw(|frame| render(frame, app, Some(&time_zone))).unwrap();
         terminal
     }
 
@@ -347,6 +350,16 @@ mod tests {
             logs: vec!["loading batch 41".into(), "loading batch 42".into()],
         });
         insta::assert_snapshot!(draw(&mut app, 110, 24).backend());
+    }
+
+    #[test]
+    fn crashes_tab_labels_the_utc_fallback() {
+        let mut app = sample_app();
+        app.apply(Action::SwitchTab);
+        app.recorder_seen = true;
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal.draw(|frame| render(frame, &mut app, None)).unwrap();
+        assert!(terminal.backend().to_string().contains("WHEN (UTC)"));
     }
 
     #[test]

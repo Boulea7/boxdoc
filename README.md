@@ -44,7 +44,7 @@ boxdoc report 12       # Markdown post-mortem of crash #12, ready to paste into 
 
 boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current docker context, then the default socket. Add `--podman` to auto-detect a rootful or rootless Podman socket.
 
-Crash times use the system's local time zone. The plain text from `boxdoc crashes` and the Markdown from `boxdoc report` include the UTC offset. Recorder log lines use UTC.
+Crash times use the system's local time zone, or UTC if the system zone cannot be determined. The plain text from `boxdoc crashes` and the Markdown from `boxdoc report` include the UTC offset. Recorder log lines use UTC.
 
 ### Keys
 

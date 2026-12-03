@@ -35,7 +35,7 @@ pub fn run(
     interval: Duration,
 ) -> Result<()> {
     let mut app = App::new(monitor.engine.host.clone(), monitor.mode(), Theme::from_env());
-    let time_zone = TimeZone::system();
+    let time_zone = TimeZone::try_system().ok();
     let (mpsc_sender, mpsc_receiver) = mpsc::channel();
     rt.spawn(async move {
         loop {
@@ -80,7 +80,7 @@ pub fn run(
                 };
             }
 
-            terminal.draw(|frame| ui::render(frame, &mut app, &time_zone))?;
+            terminal.draw(|frame| ui::render(frame, &mut app, time_zone.as_ref()))?;
 
             if event::poll(Duration::from_millis(250))?
                 && let Event::Key(key) = event::read()?
