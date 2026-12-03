@@ -3,17 +3,18 @@
 
 use super::app::{App, Tab, Theme};
 use crate::monitor::Report;
-use boxdoc_core::report::utc;
+use boxdoc_core::report::local;
 use boxdoc_core::rules::{Finding, Severity, bytes};
 use boxdoc_core::sample::Mode;
 use boxdoc_core::store::Crash;
+use jiff::tz::TimeZone;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Cell, Clear, Paragraph, Row, Sparkline, Table, Tabs, Wrap};
 
-pub fn render(frame: &mut Frame, app: &mut App) {
+pub fn render(frame: &mut Frame, app: &mut App, time_zone: &TimeZone) {
     let [header, tabs, body, footer] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
@@ -32,7 +33,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     );
     match app.tab {
         Tab::Doctor => render_doctor(frame, app, body),
-        Tab::Crashes => render_crashes(frame, app, body),
+        Tab::Crashes => render_crashes(frame, app, body, time_zone),
     }
     frame.render_widget(footer_line(app), footer);
     if app.show_help {
@@ -135,7 +136,7 @@ fn render_doctor(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(memory_sparkline(&report.mem_history, " memory, last minute "), spark_area);
 }
 
-fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect) {
+fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect, time_zone: &TimeZone) {
     if !app.recorder_seen {
         let text = vec![
             Line::from("No crash history yet."),
@@ -151,14 +152,14 @@ fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect) {
         Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(area);
     let rows = app.crashes.iter().map(|crash| {
         Row::new([
-            Cell::from(utc(crash.unix_ts_ms).trim_end_matches(" UTC").to_string()),
+            Cell::from(local(crash.unix_ts_ms, time_zone, false)),
             Cell::from(crash.name.clone()),
             Cell::from(crash.exit_code.to_string()),
         ])
     });
     let table = Table::new(rows, [Constraint::Length(19), Constraint::Fill(1), Constraint::Length(4)])
         .header(
-            Row::new(["WHEN (UTC)", "CONTAINER", "EXIT"]).style(Style::new().add_modifier(Modifier::BOLD)),
+            Row::new(["WHEN (LOCAL)", "CONTAINER", "EXIT"]).style(Style::new().add_modifier(Modifier::BOLD)),
         )
         .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED))
         .block(Block::bordered().title(format!(" Crashes ({}) ", app.crashes.len())));
@@ -296,7 +297,8 @@ mod tests {
 
     fn draw(app: &mut App, width: u16, height: u16) -> Terminal<TestBackend> {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        terminal.draw(|frame| render(frame, app)).unwrap();
+        let time_zone = jiff::tz::offset(10).to_time_zone();
+        terminal.draw(|frame| render(frame, app, &time_zone)).unwrap();
         terminal
     }
 
