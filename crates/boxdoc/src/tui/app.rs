@@ -72,6 +72,8 @@ pub struct App {
     /// Whether a crash database exists (i.e. the recorder has run).
     pub recorder_seen: bool,
     pub theme: Theme,
+    /// Shown in the header. A field (not env! in ui.rs) so tests can pin it
+    pub version: &'static str,
     pub should_quit: bool,
 }
 
@@ -90,6 +92,7 @@ impl App {
             error: None,
             recorder_seen: false,
             theme,
+            version: env!("CARGO_PKG_VERSION"),
             should_quit: false,
         }
     }
@@ -205,6 +208,7 @@ pub(crate) mod tests {
 
     pub fn sample_app() -> App {
         let mut app = App::new("unix:///var/run/docker.sock".into(), Mode::Cgroup, Theme { color: true });
+        app.version = "0.0.0";
         app.set_reports(vec![
             report("a", "api", Severity::Crit),
             report("b", "db", Severity::Info),

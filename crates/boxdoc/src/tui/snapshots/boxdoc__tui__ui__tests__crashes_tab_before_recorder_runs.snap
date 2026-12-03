@@ -2,7 +2,7 @@
 source: crates/boxdoc/src/tui/ui.rs
 expression: "draw(&mut app, 80, 24).backend()"
 ---
-" boxdoc 0.1.0 │ 1 CRIT 0 WARN of 3 │ cgroup v2 │ unix:///var/run/docker.sock    "
+" boxdoc 0.0.0 │ 1 CRIT 0 WARN of 3 │ cgroup v2 │ unix:///var/run/docker.sock    "
 " 1 Doctor │ 2 Crashes                                                           "
 "┌ Crashes ─────────────────────────────────────────────────────────────────────┐"
 "│No crash history yet.                                                         │"
