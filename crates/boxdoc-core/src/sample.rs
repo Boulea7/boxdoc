@@ -54,7 +54,7 @@ pub struct Sample {
 }
 
 /// Configured limits, from `docker inspect`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Limits {
     /// Memory limit in bytes; `None` means unlimited.
     pub memory_bytes: Option<u64>,
@@ -63,7 +63,7 @@ pub struct Limits {
 }
 
 /// How much detail we could collect for a container.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     /// Engine API only (remote host, Docker Desktop, cgroup v1, no permission).

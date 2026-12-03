@@ -13,8 +13,9 @@ use serde::Serialize;
 use std::io::Write;
 use std::time::Duration;
 
-#[derive(Serialize)]
+#[derive(Serialize, schemars::JsonSchema)]
 struct JsonOutput<'a> {
+    #[schemars(extend("const" = SCHEMA_VERSION))]
     schema_version: u32,
     boxdoc_version: &'static str,
     /// Which engine was checked, e.g. `unix:///var/run/docker.sock`.
@@ -106,6 +107,33 @@ mod tests {
     use crate::engine::Facts;
     use boxdoc_core::rules::Finding;
     use boxdoc_core::sample::Limits;
+    use schemars::generate::SchemaSettings;
+    use std::path::Path;
+
+    #[test]
+    fn check_schema_matches_file() {
+        let schema = SchemaSettings::draft2020_12()
+            .for_serialize()
+            .into_generator()
+            .into_root_schema_for::<JsonOutput<'_>>()
+            .to_value();
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema/check.schema.json");
+
+        if matches!(std::env::var("UPDATE_CHECK_SCHEMA").as_deref(), Ok("1")) {
+            let document = serde_json::to_string_pretty(&schema).unwrap();
+            std::fs::write(path, format!("{document}\n")).unwrap();
+        } else {
+            let file = std::fs::File::open(path).expect("open schema/check.schema.json");
+            let committed: serde_json::Value = serde_json::from_reader(file).unwrap();
+            assert_eq!(
+                schema, committed,
+                concat!(
+                    "Review SCHEMA_VERSION if the output contract changed. ",
+                    "Regenerate with UPDATE_CHECK_SCHEMA=1 cargo test -p boxdoc check_schema_matches_file."
+                )
+            );
+        }
+    }
 
     #[test]
     fn text_output_is_readable() {

@@ -40,6 +40,14 @@ cargo insta review
 
 Commit the updated `.snap` files with your change.
 
+## Updating the check JSON schema
+
+If you change the `boxdoc check --json` output, review whether `SCHEMA_VERSION` needs a bump. Regenerate `schema/check.schema.json` and commit it with the change.
+
+```sh
+UPDATE_CHECK_SCHEMA=1 cargo test -p boxdoc check_schema_matches_file
+```
+
 ## Updating the demo GIF
 
 The GIF at the top of the README is generated from `docs/demo.tape` with [vhs](https://github.com/charmbracelet/vhs), so it can be re-recorded after UI changes instead of captured by hand.

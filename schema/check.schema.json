@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "Finding": {
+      "properties": {
+        "detail": {
+          "description": "The numbers behind the verdict.",
+          "type": "string"
+        },
+        "fix": {
+          "description": "What to do about it.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "Stable rule id, e.g. `cpu-throttle`. Part of the public JSON output.",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "severity",
+        "title",
+        "detail",
+        "fix"
+      ],
+      "type": "object"
+    },
+    "Limits": {
+      "description": "Configured limits, from `docker inspect`.",
+      "properties": {
+        "cpus": {
+          "description": "CPU limit in cores (e.g. 0.5); `None` means unlimited.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "memory_bytes": {
+          "description": "Memory limit in bytes; `None` means unlimited.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "memory_bytes",
+        "cpus"
+      ],
+      "type": "object"
+    },
+    "Mode": {
+      "description": "How much detail we could collect for a container.",
+      "oneOf": [
+        {
+          "const": "api",
+          "description": "Engine API only (remote host, Docker Desktop, cgroup v1, no permission).",
+          "type": "string"
+        },
+        {
+          "const": "cgroup",
+          "description": "Engine API plus local cgroup v2 files.",
+          "type": "string"
+        }
+      ]
+    },
+    "Report": {
+      "description": "What the UI and `check` show for one container.",
+      "properties": {
+        "cpu_pct": {
+          "description": "CPU use as % of one core, averaged over the last two samples.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "exit_code": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "health": {
+          "description": "`healthy`, `unhealthy`, `starting`, or `None` without a healthcheck.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "mem_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "oom_killed": {
+          "type": "boolean"
+        },
+        "restart_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "status": {
+          "description": "`running`, `exited`, `restarting`, ...",
+          "type": "string"
+        },
+        "worst": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "image",
+        "status",
+        "running",
+        "limits",
+        "exit_code",
+        "oom_killed",
+        "restart_count",
+        "health",
+        "cpu_pct",
+        "mem_bytes",
+        "worst",
+        "findings"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "ok",
+        "info",
+        "warn",
+        "crit"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "boxdoc_version": {
+      "type": "string"
+    },
+    "containers": {
+      "items": {
+        "$ref": "#/$defs/Report"
+      },
+      "type": "array"
+    },
+    "host": {
+      "description": "Which engine was checked, e.g. `unix:///var/run/docker.sock`.",
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "#/$defs/Mode"
+    },
+    "schema_version": {
+      "const": 1,
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "worst": {
+      "$ref": "#/$defs/Severity"
+    }
+  },
+  "required": [
+    "schema_version",
+    "boxdoc_version",
+    "host",
+    "mode",
+    "worst",
+    "containers"
+  ],
+  "title": "JsonOutput",
+  "type": "object"
+}

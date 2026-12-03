@@ -16,7 +16,7 @@ const DEFAULT_HOST: &str = "unix:///var/run/docker.sock";
 const DEFAULT_HOST: &str = "npipe:////./pipe/docker_engine";
 
 /// Static-ish facts about a container, from list + inspect.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Facts {
     pub id: String,
     pub name: String,
