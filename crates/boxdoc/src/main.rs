@@ -2,6 +2,7 @@
 
 mod check;
 mod engine;
+mod log_capture;
 mod monitor;
 mod record;
 mod tui;

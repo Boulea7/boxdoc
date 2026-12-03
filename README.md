@@ -67,6 +67,8 @@ The JSON output has a `schema_version`. Rule ids (`cpu-throttle`, `memory-near-l
 
 ## Running the recorder as a service
 
+The recorder follows logs while `--rm` containers run. A container removed before the recorder attaches can still leave a report without logs.
+
 Crash history only exists if the recorder was running when the container died. Unit files are in [`contrib/systemd`](contrib/systemd):
 
 - **`boxdoc-record.service`** is system-wide, for Docker. It runs as a throwaway user in the `docker` group, with systemd hardening and a 64 MB memory cap.
@@ -94,8 +96,6 @@ The current mode is shown in the header.
 - `NO_COLOR` is respected. Severity is always shown as text (CRIT/WARN/INFO/OK) as well as colour.
 
 ## Known limitations
-
-- **`--rm` containers:** their logs disappear moments after they exit and can be gone before the recorder reads them. The exit reason and samples are still saved.
 
 - **When boxdoc runs inside a container:** it needs `--pid=host` and `/sys/fs/cgroup` mounted read-only to reach cgroup v2 mode. Otherwise it falls back to API-only mode.
 
