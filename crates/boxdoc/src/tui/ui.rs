@@ -133,7 +133,10 @@ fn render_doctor(frame: &mut Frame, app: &mut App, area: Rect) {
             .block(Block::bordered().title(format!(" {} ", report.facts.name))),
         text_area,
     );
-    frame.render_widget(memory_sparkline(&report.mem_history, " memory, last minute "), spark_area);
+    frame.render_widget(
+        memory_sparkline(&report.mem_history, report.facts.limits.memory_bytes, " memory, last minute "),
+        spark_area,
+    );
 }
 
 fn render_crashes(frame: &mut Frame, app: &mut App, area: Rect, time_zone: Option<&TimeZone>) {
@@ -202,7 +205,10 @@ fn render_crash_detail(frame: &mut Frame, crash: &Crash, theme: Theme, area: Rec
         text_area,
     );
     let history: Vec<u64> = crash.samples.iter().filter_map(|sample| sample.mem_bytes).collect();
-    frame.render_widget(memory_sparkline(&history, " memory before it died "), spark_area);
+    frame.render_widget(
+        memory_sparkline(&history, crash.limits.memory_bytes, " memory before it died "),
+        spark_area,
+    );
 }
 
 fn push_finding(lines: &mut Vec<Line<'static>>, finding: &Finding, theme: Theme) {
@@ -214,12 +220,17 @@ fn push_finding(lines: &mut Vec<Line<'static>>, finding: &Finding, theme: Theme)
     lines.push(Line::from(format!("Fix: {}", finding.fix)).style(dim()));
 }
 
-fn memory_sparkline<'a>(data: &'a [u64], title: &'a str) -> Sparkline<'a> {
+fn memory_sparkline<'a>(data: &'a [u64], limit: Option<u64>, title: &str) -> Sparkline<'a> {
     let title = match data.iter().max() {
         Some(peak) => format!("{title}(peak {}) ", bytes(*peak)),
         None => format!("{title}(no samples yet) "),
     };
-    Sparkline::default().data(data).block(Block::bordered().title(title))
+    let scale = limit.map_or_else(|| " no limit ".into(), |limit| format!(" limit {} ", bytes(limit)));
+    let sparkline = Sparkline::default().data(data).block(Block::bordered().title(title).title_bottom(scale));
+    match limit {
+        Some(limit) => sparkline.max(limit),
+        None => sparkline,
+    }
 }
 
 fn render_help(frame: &mut Frame, theme: Theme) {
@@ -310,6 +321,23 @@ mod tests {
         assert_eq!(short_bytes(512), "512B");
         assert_eq!(short_bytes(120 << 20), "120M");
         assert_eq!(short_bytes(1536 << 20), "1.5G");
+    }
+
+    #[test]
+    fn doctor_sparkline_scales_to_the_limit_or_the_peak() {
+        let mut app = sample_app();
+        app.reports[0].mem_history = vec![8 << 20, 56 << 20];
+        for (limit, top_bars, scale_label) in
+            [(Some(64 << 20), "│ ▆", " limit 64.0 MiB "), (None, "│ █", " no limit ")]
+        {
+            app.reports[0].facts.limits.memory_bytes = limit;
+            let terminal = draw(&mut app, 80, 24);
+            let screen = terminal.backend().to_string();
+            let (_, sparkline) = screen.split_once(" memory, last minute ").unwrap();
+            assert!(sparkline.contains(top_bars), "{screen}");
+            assert!(sparkline.contains("│▂█"), "{screen}");
+            assert!(sparkline.contains(scale_label), "{screen}");
+        }
     }
 
     #[test]
