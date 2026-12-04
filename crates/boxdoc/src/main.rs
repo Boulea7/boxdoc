@@ -7,10 +7,11 @@ mod monitor;
 mod record;
 mod tui;
 
-use boxdoc_core::report::{markdown, utc};
+use boxdoc_core::report::{local, markdown};
 use boxdoc_core::store::Store;
 use clap::{Parser, Subcommand};
 use color_eyre::eyre::{Result, WrapErr, eyre};
+use jiff::tz::TimeZone;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -161,8 +162,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
             } else if list.is_empty() {
                 println!("No crashes recorded.");
             } else {
+                let time_zone = TimeZone::system();
                 for crash in &list {
-                    let when = utc(crash.unix_ts_ms);
+                    let when = local(crash.unix_ts_ms, &time_zone, true);
                     println!(
                         "#{:<5} {when}  {:<24} exit {:<4} {}",
                         crash.id,

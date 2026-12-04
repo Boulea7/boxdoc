@@ -44,6 +44,8 @@ boxdoc report 12       # Markdown post-mortem of crash #12, ready to paste into 
 
 boxdoc connects the way the `docker` CLI does: `DOCKER_HOST`, then your current docker context, then the default socket. Add `--podman` to auto-detect a rootful or rootless Podman socket.
 
+Crash times use the system's local time zone, or UTC if the system zone cannot be determined. The plain text from `boxdoc crashes` and the Markdown from `boxdoc report` include the UTC offset. Recorder log lines use UTC.
+
 ### Keys
 
 | Key | Action |
@@ -98,8 +100,6 @@ The current mode is shown in the header.
 ## Known limitations
 
 - **When boxdoc runs inside a container:** it needs `--pid=host` and `/sys/fs/cgroup` mounted read-only to reach cgroup v2 mode. Otherwise it falls back to API-only mode.
-
-- **Timestamps** are shown in UTC.
 
 ## Contributing
 
