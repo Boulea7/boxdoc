@@ -2,6 +2,8 @@
 
 use crate::rules::bytes;
 use crate::store::Crash;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use std::fmt::Write;
 
 /// Format Unix milliseconds as `YYYY-MM-DD HH:MM:SS UTC` without a date library
@@ -27,12 +29,25 @@ pub fn utc(unix_ts_ms: u64) -> String {
     )
 }
 
+/// Format a wall-clock time in the given zone, optionally including its UTC offset.
+pub fn local(unix_ts_ms: u64, time_zone: &TimeZone, include_offset: bool) -> String {
+    if let Ok(ms) = i64::try_from(unix_ts_ms)
+        && let Ok(timestamp) = Timestamp::from_millisecond(ms)
+    {
+        let format = if include_offset { "%F %T %:z" } else { "%F %T" };
+        timestamp.to_zoned(time_zone.clone()).strftime(format).to_string()
+    } else {
+        utc(unix_ts_ms)
+    }
+}
+
 pub fn markdown(crash: &Crash) -> String {
     let mut out_report = String::new();
     // Writing to a String cannot fail, so the results are ignored.
     let _ = writeln!(out_report, "# Crash report: `{}`\n", crash.name);
     let _ = writeln!(out_report, "| | |\n|---|---|");
-    let _ = writeln!(out_report, "| When | {} |", utc(crash.unix_ts_ms));
+    let when = local(crash.unix_ts_ms, &TimeZone::system(), true);
+    let _ = writeln!(out_report, "| When | {when} |");
     let _ = writeln!(out_report, "| Image | `{}` |", crash.image);
     let _ = writeln!(
         out_report,
@@ -104,6 +119,16 @@ mod tests {
         // 2026-12-01 10:48:20 UTC
         assert_eq!(utc(1_796_122_100_000), "2026-12-01 10:48:20 UTC");
         assert_eq!(utc(951_782_400_000), "2000-02-29 00:00:00 UTC"); // leap day
+    }
+
+    #[test]
+    fn formats_local_offsets_at_a_daylight_saving_transition() {
+        let adelaide = TimeZone::posix("ACST-9:30ACDT-10:30,M10.1.0/2,M4.1.0/3").unwrap();
+        assert_eq!(local(1_796_191_865_000, &adelaide, true), "2026-12-02 16:41:05 +10:30");
+        // When clocks go back, two different instants have the same local wall time.
+        assert_eq!(local(1_775_319_300_000, &adelaide, true), "2026-04-05 02:45:00 +10:30");
+        assert_eq!(local(1_775_322_900_000, &adelaide, true), "2026-04-05 02:45:00 +09:30");
+        assert_eq!(local(1_775_322_900_000, &adelaide, false), "2026-04-05 02:45:00");
     }
 
     #[test]
